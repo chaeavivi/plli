@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,chmod} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn} from 'node:child_process';
@@ -7,11 +7,13 @@ import {once} from 'node:events';
 import EmbeddedPostgres from 'embedded-postgres';
 import {Pool} from 'pg';
 const data=await mkdtemp(join(tmpdir(),'star-map-test-'));
+// PostgreSQL refuses to run as root; in root containers it runs as a separate postgres user that must reach the data directory.
+const asRoot=process.getuid?.()===0;if(asRoot)await chmod(data,0o755);
 const origin='http://127.0.0.1:39871';
 const password='test-only-password-2027';
 const env={...process.env,DATABASE_URL:'postgresql://postgres:test-only-db-password@127.0.0.1:54329/postgres',BETTER_AUTH_SECRET:'integration-test-secret-not-for-any-deployment',BETTER_AUTH_URL:origin,ADMIN_USER_ID:'',NODE_ENV:'production'};
 delete env.POSTGRES_URL;delete env.VERCEL;
-const postgres=new EmbeddedPostgres({databaseDir:join(data,'db'),user:'postgres',password:'test-only-db-password',port:54329,persistent:false,autoRehydrateSymlinks:true,postgresFlags:['-k',''],onLog:()=>{},onError:m=>console.error(String(m))});
+const postgres=new EmbeddedPostgres({databaseDir:join(data,'db'),user:'postgres',password:'test-only-db-password',port:54329,persistent:false,autoRehydrateSymlinks:true,createPostgresUser:asRoot,postgresFlags:['-k',''],onLog:()=>{},onError:m=>console.error(String(m))});
 let server;let serverLog='';let db;let checks=0;
 function check(value,label){assert.ok(value,label);checks++;console.log('PASS',label);}
 async function run(command,args){const child=spawn(command,args,{env,stdio:['ignore','pipe','pipe']});let out='';child.stdout.on('data',s=>out+=s);child.stderr.on('data',s=>out+=s);const [code]=await once(child,'exit');assert.equal(code,0,out);}
