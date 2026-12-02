@@ -65,5 +65,13 @@ try{
  check((await request('/api/auth/sign-out',{method:'POST',body:{},cookies:alice})).status===200,'user can sign out');
  check((await request('/api/entries',{method:'POST',body:entry,cookies:alice})).status===401,'sign-out revokes write access');
  const invalid=await request('/api/auth/sign-in/email',{method:'POST',body:{email:'alice@example.test',password:'not-correct-password'}});check(invalid.status===401,'invalid password cannot sign in');
+ await request('/api/admin',{method:'POST',cookies:admin,body:{config:{...cfg,visibility:'group'}}});
+ const both=jar();await signup('carol',both);const jw=await request(aLink,{cookies:both}),jk=await request(bLink,{cookies:both});
+ check(jw.headers.get('location')==='/map/wonplli'&&jk.headers.get('location')==='/map/kkamdol','each invitation opens its own group map address');
+ const saveW=await request('/api/entries',{method:'POST',body:{...entry,nickname:'원플리 닉'},cookies:both,headers:{'x-star-group':'W'}}),saveK=await request('/api/entries',{method:'POST',body:{...entry,nickname:'깜돌 닉'},cookies:both,headers:{'x-star-group':'K'}});
+ check(saveW.status===200&&saveK.status===200,'one person in both groups saves a separate nickname in each');
+ const bw=await request('/api/board',{cookies:both,headers:{'x-star-group':'W'}}),bk=await request('/api/board',{cookies:both,headers:{'x-star-group':'K'}});
+ check(bw.body.entries.some(x=>x.mine&&x.nickname==='원플리 닉')&&!bw.body.entries.some(x=>x.nickname==='깜돌 닉')&&bk.body.entries.some(x=>x.mine&&x.nickname==='깜돌 닉')&&!bk.body.entries.some(x=>x.nickname==='원플리 닉'),'each group map shows only that group and its own nickname');
+ const asK=await request('/api/board',{cookies:bob,headers:{'x-star-group':'W'}});check(asK.body.invited===false&&asK.body.entries.length===0,'asking for a group without its invitation grants nothing');
  console.log(`${checks} PostgreSQL and authentication checks passed`);
 }catch(e){console.error(serverLog.slice(-5000));throw e;}finally{await stop();await db?.end();await postgres.stop().catch(()=>{});await rm(data,{recursive:true,force:true});}
