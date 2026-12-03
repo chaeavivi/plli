@@ -20,6 +20,9 @@ try{
  nickname text NOT NULL,color text NOT NULL,section text NOT NULL,"row" text NOT NULL,
  attendance text NOT NULL,arrival text NOT NULL,note text NOT NULL,hidden integer NOT NULL DEFAULT 0,
  created_at text NOT NULL,updated_at text NOT NULL,CONSTRAINT entry_user_group_event UNIQUE(user_id,group_key,event_id))`);
+ await client.query(`CREATE TABLE IF NOT EXISTS memberships (user_id text NOT NULL,group_key text NOT NULL,PRIMARY KEY(user_id,group_key))`);
+ // Anyone who already saved a star in a group joined it through that group's invitation.
+ await client.query(`INSERT INTO memberships (user_id,group_key) SELECT DISTINCT user_id,group_key FROM entries ON CONFLICT DO NOTHING`);
  for(const group of ['W','K'])await client.query('INSERT INTO invitations (group_key,token) VALUES ($1,$2) ON CONFLICT(group_key) DO NOTHING',[group,randomBytes(32).toString('base64url')]);
  console.log('Authentication, invitation and seat tables are ready.');
 }finally{await client.query('SELECT pg_advisory_unlock(794202701)').catch(()=>{});client.release();await pool.end();}
