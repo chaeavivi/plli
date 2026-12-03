@@ -67,11 +67,17 @@ try{
  const invalid=await request('/api/auth/sign-in/email',{method:'POST',body:{email:'alice@example.test',password:'not-correct-password'}});check(invalid.status===401,'invalid password cannot sign in');
  await request('/api/admin',{method:'POST',cookies:admin,body:{config:{...cfg,visibility:'group'}}});
  const both=jar();await signup('carol',both);const jw=await request(aLink,{cookies:both}),jk=await request(bLink,{cookies:both});
- check(jw.headers.get('location')==='/map/wonplli'&&jk.headers.get('location')==='/map/kkamdol','each invitation opens its own group map address');
+ check(jw.headers.get('location').startsWith('/map/wonplli?invite=')&&jk.headers.get('location').startsWith('/map/kkamdol?invite='),'each invitation opens its own group map address');
  const saveW=await request('/api/entries',{method:'POST',body:{...entry,nickname:'원플리 닉'},cookies:both,headers:{'x-star-group':'W'}}),saveK=await request('/api/entries',{method:'POST',body:{...entry,nickname:'깜돌 닉'},cookies:both,headers:{'x-star-group':'K'}});
  check(saveW.status===200&&saveK.status===200,'one person in both groups saves a separate nickname in each');
  const bw=await request('/api/board',{cookies:both,headers:{'x-star-group':'W'}}),bk=await request('/api/board',{cookies:both,headers:{'x-star-group':'K'}});
  check(bw.body.entries.some(x=>x.mine&&x.nickname==='원플리 닉')&&!bw.body.entries.some(x=>x.nickname==='깜돌 닉')&&bk.body.entries.some(x=>x.mine&&x.nickname==='깜돌 닉')&&!bk.body.entries.some(x=>x.nickname==='원플리 닉'),'each group map shows only that group and its own nickname');
  const asK=await request('/api/board',{cookies:bob,headers:{'x-star-group':'W'}});check(asK.body.invited===false&&asK.body.entries.length===0,'asking for a group without its invitation grants nothing');
+ const other=jar();const sIn=await request('/api/auth/sign-in/email',{method:'POST',cookies:other,body:{email:'carol@example.test',password}});assert.equal(sIn.status,200,JSON.stringify(sIn.body));
+ const ob=await request('/api/board',{cookies:other,headers:{'x-star-group':'K'}});check(ob.body.invited===true&&ob.body.entries.some(x=>x.mine&&x.nickname==='깜돌 닉'),'a joined group follows the account into a browser without the invitation cookie');
+ const fresh=jar();await signup('dave',fresh);check((await request('/api/board',{cookies:fresh})).body.invited===false,'signing in alone still grants no group');
+ const noCookie=fresh;const wToken=aLink.split('/').pop();
+ const nb=await request('/api/board',{cookies:noCookie,headers:{'x-star-group':'W','x-star-invite':wToken}});check(nb.body.invited===true,'the invitation in the map address works even when the browser kept no cookie');
+ check((await request('/api/board',{cookies:noCookie,headers:{'x-star-group':'K','x-star-invite':wToken}})).body.invited===false,'one group invitation does not open the other group');
  console.log(`${checks} PostgreSQL and authentication checks passed`);
 }catch(e){console.error(serverLog.slice(-5000));throw e;}finally{await stop();await db?.end();await postgres.stop().catch(()=>{});await rm(data,{recursive:true,force:true});}

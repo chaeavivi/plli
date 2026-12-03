@@ -5,11 +5,12 @@ import { useEffect,useRef,useState } from 'react';
 import { Sparkles,Star,MapPin,CalendarDays,Users,Plus,Search,ChevronDown,Check,X,ShieldCheck,LogIn,Clock,Info,Copy,Download,Settings2,Eye,EyeOff,Menu,RefreshCw,Orbit } from 'lucide-react';
 import { colors,defaultConfig,groupBySlug,groupByKey,type Board,type Config,type Star as StarInfo } from '@/lib/shared';
 const currentGroup=()=>typeof window==='undefined'?null:groupBySlug(window.location.pathname.match(/^\/map\/([^/]+)/)?.[1]);
-const mapPath=()=>{const g=currentGroup();return g?`/map/${g.slug}`:'/map';};
+const currentInvite=()=>typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('invite');
+const mapPath=()=>{const g=currentGroup(),t=currentInvite();return g?`/map/${g.slug}${t?`?invite=${encodeURIComponent(t)}`:''}`:'/map';};
 const signin=(path:string)=>`/login?return_to=${encodeURIComponent(path)}`;
 const statusNames:Record<string,string>={attending:'참석해요',unsure:'아직 고민 중',absent:'함께하지 못해요'};
 const dateLabel=(d:string)=>d?new Date(`${d}T12:00:00+09:00`).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Seoul'}):'날짜 미정';
-async function api(path:string,options?:RequestInit){const g=currentGroup();const r=await fetch(path,{...options,headers:{'Content-Type':'application/json',...(g?{'x-star-group':g.key}:{}),...options?.headers}});const data:any=await r.json();if(!r.ok)throw new Error(data.error||'요청을 처리하지 못했어요.');return data;}
+async function api(path:string,options?:RequestInit){const g=currentGroup();const r=await fetch(path,{...options,headers:{'Content-Type':'application/json',...(g?{'x-star-group':g.key}:{}),...(currentInvite()?{'x-star-invite':currentInvite()!}:{}),...options?.headers}});const data:any=await r.json();if(!r.ok)throw new Error(data.error||'요청을 처리하지 못했어요.');return data;}
 function MemberHeart({color,size=24}:{color:string;size?:number}){const c=colors.find(x=>x.id===color)||colors[0];return <img className="member-heart" src={c.heart} alt={`${c.name} 하트`} width={size} height={size} draggable={false}/>;}
 function HeartRow(){return <div className="five-hearts">{colors.map(c=><MemberHeart key={c.id} color={c.id} size={25}/>)}</div>}
 function Brand(){return <a className="brand" href="/"><span className="brand-symbol"><Sparkles size={24}/></span><span>OUR STAR MAP<small>우리의 별 지도</small></span></a>}
